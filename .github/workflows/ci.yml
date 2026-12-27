@@ -27,11 +27,13 @@ jobs:
           LAB_API_KEY: ci-test-key
           DJANGO_SECRET_KEY: ci-only-secret-key
           DJANGO_DEBUG: "false"
+          DJANGO_SECURE_SSL_REDIRECT: "false"
       - run: python manage.py test security
         env:
           LAB_API_KEY: ci-test-key
           DJANGO_SECRET_KEY: ci-only-secret-key
           DJANGO_DEBUG: "false"
+          DJANGO_SECURE_SSL_REDIRECT: "false"
       - run: python -m pytest tests
         env:
           APP_API_KEY: change-this-local-demo-key
