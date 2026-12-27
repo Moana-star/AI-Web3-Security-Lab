@@ -1,104 +1,128 @@
 # AI, Web3 & Application Security Lab
 
-A practical engineering workspace for building and reviewing small systems across AI agents, Ethereum smart contracts, and API security.
+A practical engineering lab that brings together application security, explainable AI workflows and Ethereum smart-contract assurance. It is built around working, independently testable modules—not broad claims that every capability is production-ready.
 
-This repository is intentionally built around working examples rather than broad claims. Each module includes a clear purpose, setup instructions, and tests or verification steps. The aim is to make design decisions visible and explainable in a technical review.
+**Current integrated workflow:** a Django REST API accepts an analyst-reported security event, validates it, applies a transparent Python ruleset, persists the event and its explanation, and returns the record to a React + TypeScript dashboard.
 
-## What is here
+## Technology
 
-| Area | Focus | Current implementation |
+| Layer | Technology | Responsibility |
 |---|---|---|
-| API security | Input validation, authentication boundaries, safe defaults | FastAPI service with API-key protection and tests |
-| AI agents | Tool use, validation, failure handling | Small deterministic agent workflow with a mock market-data tool |
-| Web3 | Solidity, access control, transaction safety | Owner-controlled vault contract and Hardhat tests |
-| Documentation | Architecture and assessment walkthrough | Architecture notes, threat model, demo guide |
+| Backend | Python, Django, Django REST Framework | API, validation, persistence and access control |
+| Frontend | React, TypeScript, Vite | Security operations dashboard |
+| Database | SQLite locally; PostgreSQL through `DATABASE_URL` | Event records |
+| AI engineering | Python | Deterministic workflow foundation; model integration is a later phase |
+| Web3 | Solidity, Hardhat, ethers.js (planned integration) | Contract assurance and wallet interaction |
+| Quality | Django tests, pytest, TypeScript build, GitHub Actions | Regression and build checks |
 
-## Repository layout
+## Repository map
 
 ```text
 .
-├── backend/                 # FastAPI application
-│   ├── app/
-│   └── tests/
-├── ai-agents/               # Tool-using agent example
-├── blockchain/              # Solidity contract and Hardhat tests
-├── docs/                    # Architecture, security notes and demo guide
-├── .env.example
-├── .gitignore
-└── README.md
+├── backend/
+│   ├── config/              # Django settings and URL configuration
+│   ├── security/            # Event model, API, rules, migrations and tests
+│   ├── app/                 # Original FastAPI teaching example
+│   └── manage.py
+├── frontend/
+│   └── src/                 # React + TypeScript dashboard
+├── ai-agents/               # Deterministic tool-use example
+├── blockchain/              # Solidity / Hardhat workspace
+├── docs/                    # Architecture, threat model and demo notes
+├── .github/workflows/       # Automated quality checks
+└── .env.example
 ```
 
-## Quick start
+## Run locally
 
-### 1. API security service
+### Backend
 
-Requires Python 3.11 or newer.
+Requires Python 3.11+.
 
 ```bash
 cd backend
 python -m venv .venv
 # macOS/Linux
 source .venv/bin/activate
-# Windows PowerShell: .venv\Scripts\Activate.ps1
+# Windows PowerShell
+.venv\\Scripts\\Activate.ps1
 pip install -r requirements.txt
-cp ../.env.example .env
-uvicorn app.main:app --reload
 ```
 
-The API listens at `http://127.0.0.1:8000`. Interactive API documentation is at `/docs`.
-
-For local development, set `APP_API_KEY` in the environment before starting the server. The example configuration is for local demonstration only; use a secrets manager and a proper identity provider in production.
-
-Run tests:
+Create a local `.env` from the root `.env.example`, then set a unique `LAB_API_KEY` and `DJANGO_SECRET_KEY`. Export those values into your shell or use your preferred environment loader. Never commit real values.
 
 ```bash
-pytest
+cd backend
+python manage.py migrate
+python manage.py check
+python manage.py runserver
 ```
 
-### 2. AI agent example
+Health check: `http://127.0.0.1:8000/api/health/`
+
+Protected event API: `http://127.0.0.1:8000/api/v1/events/`
+
+Every event API request must include `X-Lab-API-Key`. The API fails closed if `LAB_API_KEY` is not configured.
+
+### Frontend
+
+In a second terminal:
 
 ```bash
-cd ai-agents
-python -m venv .venv
-# Activate the environment, then:
-pip install -r requirements.txt
-python run_demo.py
-```
-
-The demo uses a deterministic local tool, so it can be run without a paid model key. It demonstrates a narrow agent loop: accept a request, validate it, call a tool, handle tool errors, and return a bounded result. It is not presented as an autonomous production agent.
-
-### 3. Solidity contract
-
-Requires Node.js 20 or newer.
-
-```bash
-cd blockchain
+cd frontend
 npm install
-npx hardhat test
+npm run dev
 ```
 
-The contract is designed for local testing. Do not send real funds to an unreviewed contract or deploy it to mainnet.
+Open `http://localhost:5173`, enter the same local API key configured for Django, and connect. The key is held in page memory only; it is not written to local storage. Submit an event to see it classified and saved, then refresh to verify persistence.
 
-## Security and scope
+For a deployed frontend on a different origin, configure `VITE_API_BASE_URL` and set the backend's `CORS_ALLOWED_ORIGINS`. Never put a privileged API key in a Vite environment variable: Vite variables are shipped to the browser.
 
-- Never commit API keys, wallet seed phrases, private keys, or production credentials.
-- `.env` files are ignored by Git; use `.env.example` for variable names only.
-- The API-key middleware is a teaching example, not a replacement for OAuth/OIDC, managed identity, rotation, or a production gateway.
-- The agent's local tool returns sample data. Connect a real provider only after adding authentication, rate limits, timeouts, schema validation, and cost controls.
-- The Solidity example has not undergone an independent audit. Passing local tests does not prove a contract is secure.
-- No live network scanning, automated blocking, real trading, or mainnet transaction execution is included.
+## First end-to-end workflow
 
-## Assessment walkthrough
+1. The analyst submits a hostname, event category and optional context.
+2. Django validates the input and checks the API key.
+3. The Python rules engine assigns severity and a human-readable explanation.
+4. Django stores the event in the database.
+5. The API returns the persisted record to the React dashboard.
 
-Start with [the demo guide](docs/DEMO_GUIDE.md), then review:
-1. [Architecture](docs/ARCHITECTURE.md)
-2. [Threat model and controls](docs/SECURITY_NOTES.md)
-3. The API tests in `backend/tests/`
-4. The contract tests in `blockchain/test/`
+The current rules inspect only the submitted report. They do **not** scan, resolve, connect to or otherwise interact with the target. They are not a trained ML model, live network sensor or autonomous response system.
 
-## Project status
+## Tests and quality checks
 
-This is an evolving portfolio and practical assessment lab. The README describes the intended contents; use the tests and demo guide to verify what is currently runnable. Features are not described as production-ready merely because a sample implementation exists.
+```bash
+cd backend
+python manage.py check
+python -m pytest
+```
+
+```bash
+cd frontend
+npm run build
+```
+
+GitHub Actions runs Django checks, the Python test suite and a strict TypeScript production build for pushes and pull requests.
+
+## Security boundaries
+
+- Keep secrets out of source control. Use a secrets manager for deployed environments.
+- Set `DJANGO_DEBUG=false`, a high-entropy `DJANGO_SECRET_KEY`, explicit `DJANGO_ALLOWED_HOSTS`, HTTPS and appropriately scoped CORS origins before deployment.
+- The API key is a development access gate, not a full identity platform. Production should use managed identity/OIDC, key rotation, per-user authorization and audit controls.
+- Do not send real credentials, private keys, wallet seed phrases or sensitive production data to this lab.
+- Smart-contract examples are for local testing until independently reviewed. Passing tests does not establish contract security.
+- No automated blocking, live network scanning, real trading or mainnet transaction execution is provided.
+
+## Roadmap
+
+- [x] Django REST API foundation and event persistence
+- [x] Explainable deterministic security classification
+- [x] React + TypeScript dashboard with protected API connection
+- [x] Backend tests and frontend CI build
+- [ ] Production-grade identity, roles and audit trail
+- [ ] Evidence-backed AI investigation assistant with bounded tools
+- [ ] Solidity security test suite and local wallet interaction
+- [ ] PostgreSQL deployment configuration and operational monitoring
+- [ ] Deployment hardening, threat-model review and recorded demonstration
 
 ## Maintainer
 

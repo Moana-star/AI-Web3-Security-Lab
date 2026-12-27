@@ -10,4 +10,7 @@ node_modules/
 artifacts/
 cache/
 coverage/
+dist/
+.vite/
+*.sqlite3
 .DS_Store

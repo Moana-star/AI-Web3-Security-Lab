@@ -1,0 +1,47 @@
+name: Quality checks
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  backend:
+    name: Django checks and tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: python -m pip install --upgrade pip
+      - run: pip install -r requirements.txt
+      - run: python manage.py check
+        env:
+          LAB_API_KEY: ci-test-key
+      - run: python manage.py test security
+        env:
+          LAB_API_KEY: ci-test-key
+          DJANGO_SECRET_KEY: ci-only-secret-key
+      - run: python -m pytest tests
+        env:
+          APP_API_KEY: change-this-local-demo-key
+  frontend:
+    name: React production build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install
+      - run: npm run build
