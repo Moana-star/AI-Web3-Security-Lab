@@ -19,6 +19,6 @@ class SecurityEvent(models.Model):
     created_at=models.DateTimeField(auto_now_add=True)
     class Meta:
         ordering=["-created_at"]
-        indexes=[models.Index(fields=["severity","created_at"])]
+        indexes=[models.Index(fields=["severity","created_at"],name="security_severity_created_idx")]
     def __str__(self):
         return f"{self.event_type} on {self.target} ({self.severity})"
