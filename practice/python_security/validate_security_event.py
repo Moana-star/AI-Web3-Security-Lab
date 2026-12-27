@@ -39,7 +39,7 @@ def validate_security_event(event: Any) -> dict[str, str]:
     description = cleaned["description"]
     if len(description) > MAX_DESCRIPTION_LENGTH:
         raise ValueError(
-            f"'description' must be at most {MAX_DESCRIPTION_LENGTH} characters."
+            f"'description' must be at most {MAX_DESCRIPTION_LENGTH:,} characters."
         )
 
     cleaned["severity"] = severity
