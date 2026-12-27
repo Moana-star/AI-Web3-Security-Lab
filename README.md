@@ -102,7 +102,7 @@ The current rules inspect only the submitted report. They do **not** scan, resol
 
 ## Web3 / Solidity
 
-The Hardhat workspace contains the educational `OwnerVault` contract and unit tests. GitHub Actions compiles and tests the contract. Keep deployments on a local Hardhat network for the assessment; do not use mainnet funds or real private keys. A wallet-connected dApp interface remains on the roadmap.
+The Hardhat workspace contains the educational `OwnerVault` contract and unit tests. GitHub Actions compiles and tests the contract. Keep deployments on a local Hardhat network for the assessment; do not use mainnet funds or real private keys. The dashboard includes a read-only EIP-1193 wallet connection panel for injected wallets such as MetaMask. It displays the connected account and chain only; contract reads/writes and transaction signing are not enabled.
 
 ## Tests and quality checks
 
@@ -150,7 +150,8 @@ GitHub Actions runs Django checks, Python tests, the React/TypeScript production
 - [x] Solidity compile/test workflow in CI
 - [ ] Successful live Groq API smoke test using an operator-owned key
 - [ ] Production-grade identity, roles and audit trail
-- [ ] Wallet connection and local dApp demonstration
+- [x] Read-only injected-wallet connection and account/network display
+- [ ] Contract interaction UI and local Hardhat deployment walkthrough
 - [ ] PostgreSQL deployment configuration and operational monitoring
 - [ ] Deployment hardening, threat-model review and recorded demonstration
 
