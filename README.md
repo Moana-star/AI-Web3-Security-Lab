@@ -23,6 +23,7 @@ A practical engineering lab that brings together application security, explainab
 ├── frontend/                # React + TypeScript dashboard
 ├── ai-agents/               # Deterministic demo and Groq-backed AI adapter
 ├── blockchain/              # Solidity / Hardhat workspace
+├── practice/                # Standalone live-assessment coding exercises
 ├── docs/                    # Architecture, threat model and demo notes
 └── .github/workflows/       # Automated quality checks
 ```
@@ -104,6 +105,17 @@ The current rules inspect only the submitted report. They do **not** scan, resol
 
 The Hardhat workspace contains the educational `OwnerVault` contract and unit tests. GitHub Actions compiles and tests the contract. Keep deployments on a local Hardhat network for the assessment; do not use mainnet funds or real private keys. The dashboard includes a read-only EIP-1193 wallet connection panel for injected wallets such as MetaMask. It displays the connected account and chain only; contract reads/writes and transaction signing are not enabled.
 
+## Live technical assessment preparation
+
+Read [`docs/LIVE_ASSESSMENT_PLAYBOOK.md`](docs/LIVE_ASSESSMENT_PLAYBOOK.md) for practical tasks and follow-up questions across Python, Django, React, Solidity/Web3, AI agents and cybersecurity. The first Python exercise includes a reference implementation and edge-case tests:
+
+```bash
+python -m pip install pytest
+python -m pytest practice/python_security -q
+```
+
+The exercise is also included in GitHub Actions. Use the reference implementation to study the validation approach, then close the file and reproduce it independently before rehearsal.
+
 ## Tests and quality checks
 
 ```bash
@@ -130,7 +142,7 @@ pip install -r requirements.txt
 pytest -q
 ```
 
-GitHub Actions runs Django checks, Python tests, the React/TypeScript production build, Solidity compile/tests and AI adapter tests.
+GitHub Actions runs Django checks, Python tests, the React/TypeScript production build, Solidity compile/tests, AI adapter tests and the standalone Python assessment exercises.
 
 ## Security boundaries
 
