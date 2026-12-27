@@ -27,3 +27,15 @@ Follow the root README's local setup for Django and React. Configure a local `LA
 ## What this does not prove
 
 This is not a live network detector, trained AI model, autonomous agent, audited contract or production identity system. The demonstration uses local sample reports and a development API key. State those boundaries clearly during a technical review.
+
+
+## Web3 wallet connection
+
+1. Open the dashboard in a browser profile with MetaMask installed.
+2. Use a dedicated test wallet with no valuable assets.
+3. Click **Connect wallet** and approve the account connection in MetaMask.
+4. Confirm the shortened account and detected chain appear in the Web3 panel.
+5. Switch accounts or networks in MetaMask and confirm the panel updates.
+6. Disconnect/revoke the site permission from MetaMask when finished.
+
+This is an account/network visibility demonstration only. It does not request a signature, call the vault contract, or submit a transaction. Do not import a seed phrase into the application or use a wallet containing valuable assets.
