@@ -1,4 +1,4 @@
-import React, { useCallback,useMemo,useState } from "react";
+import React, { useCallback,useEffect,useMemo,useState } from "react";
 import { Activity,AlertTriangle,ArrowUpRight,Bot,Boxes,CheckCircle2,Clock3,Code2,Fingerprint,LoaderCircle,LockKeyhole,Network,RefreshCw,Shield,ShieldCheck,TerminalSquare,WalletCards,XCircle } from "lucide-react";
 type SecurityEvent={id:string;target:string;event_type:string;context:string;severity:"low"|"medium"|"high"|"critical";explanation:string;status:"open"|"reviewed";created_at:string};
 const API_BASE=import.meta.env.VITE_API_BASE_URL||"";
@@ -19,8 +19,61 @@ export default function App(){
  <section className="work-grid"><form className="event-form panel" onSubmit={submitEvent}><div className="form-top"><div><span className="form-index">EVENT INTAKE / 01</span><h3>New event report</h3></div><span className="required">VALIDATED INPUT</span></div><label>ASSET / HOSTNAME<input required maxLength={253} value={target} onChange={e=>setTarget(e.target.value)} placeholder="service.example.test"/></label><label>EVENT CATEGORY<select value={eventType} onChange={e=>setEventType(e.target.value)}>{Object.entries(labels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label>ANALYST CONTEXT <span className="optional">OPTIONAL</span><textarea maxLength={1000} rows={4} value={context} onChange={e=>setContext(e.target.value)} placeholder="Describe the observation and evidence source..."/></label><button className="button primary" type="submit" disabled={submitting}>{submitting?<LoaderCircle size={16} className="spin"/>:<Shield size={16}/>}Analyze and record event<ArrowUpRight size={16}/></button><p className="form-footnote"><LockKeyhole size={13}/>Protected endpoint · Input validation · No active scanning</p></form>
  <div className="panel explanation-panel"><div className="panel-kicker"><Bot size={15}/>ANALYSIS PIPELINE</div><h3>From report to reviewable evidence.</h3><div className="pipeline"><PipelineStep number="01" title="Validate input" detail="Hostname, category and context are checked."/><PipelineStep number="02" title="Apply transparent rules" detail="A deterministic ruleset assigns severity and rationale."/><PipelineStep number="03" title="Persist the record" detail="The event and explanation are stored for review."/></div><div className="method-note"><Code2 size={15}/><span><b>Method disclosure</b>This release uses explicit Python rules, not a trained model or autonomous agent.</span></div></div></section>
  <section className="records-section panel"><div className="records-heading"><div><div className="eyebrow">02 / EVIDENCE REGISTER</div><h2>Recent security events</h2><p>Latest records returned by Django (maximum 100).</p></div><button className="button ghost" onClick={()=>void loadEvents()} disabled={loading}><RefreshCw size={15}/>Refresh</button></div>{events.length===0?<div className="empty-state"><div className="empty-icon"><Boxes size={22}/></div><b>No event records loaded</b><span>Connect with your lab API key, then submit a sample event to create the first record.</span></div>:<div className="table-wrap"><table><thead><tr><th>ASSET</th><th>EVENT</th><th>SEVERITY</th><th>STATUS</th><th>RECORDED</th></tr></thead><tbody>{events.map(item=><tr key={item.id}><td><b className="asset-name">{item.target}</b><small>{item.id.slice(0,8)}</small></td><td>{labels[item.event_type]||item.event_type}<small className="explanation">{item.explanation}</small></td><td><Severity value={item.severity}/></td><td><span className="status-pill">{item.status}</span></td><td className="date-cell">{new Date(item.created_at).toLocaleString()}</td></tr>)}</tbody></table></div>}</section>
- <section className="roadmap-grid" id="ai"><div className="roadmap-card"><div className="roadmap-icon"><Bot size={18}/></div><span className="soon">NEXT PHASE</span><h3>AI-assisted investigation</h3><p>Evidence-grounded summaries, bounded tool use and explicit human review.</p></div><div className="roadmap-card" id="web3"><div className="roadmap-icon"><WalletCards size={18}/></div><span className="soon">NEXT PHASE</span><h3>Smart contract assurance</h3><p>Solidity test coverage, access-control checks and local wallet interaction.</p></div></section><footer><span>AI · WEB3 · APPLICATION SECURITY LAB</span><span>BUILT FOR TRANSPARENT ENGINEERING</span></footer></main></div>;
+ <section className="roadmap-grid" id="ai"><div className="roadmap-card"><div className="roadmap-icon"><Bot size={18}/></div><span className="soon">NEXT PHASE</span><h3>AI-assisted investigation</h3><p>Evidence-grounded summaries, bounded tool use and explicit human review.</p></div><WalletPanel/></section><footer><span>AI · WEB3 · APPLICATION SECURITY LAB</span><span>BUILT FOR TRANSPARENT ENGINEERING</span></footer></main></div>;
 }
 function Metric({icon,label,value,note,accent=false}:{icon:React.ReactNode;label:string;value:string;note:string;accent?:boolean}){return <div className="metric-card"><div className="metric-top"><span>{icon}</span><small>{label}</small></div><strong className={accent?"metric-value accent":"metric-value"}>{value}</strong><p>{note}</p></div>}
 function PipelineStep({number,title,detail}:{number:string;title:string;detail:string}){return <div className="pipeline-step"><span>{number}</span><div><b>{title}</b><p>{detail}</p></div></div>}
 function Severity({value}:{value:SecurityEvent["severity"]}){return <span className={`severity ${value}`}><i/>{value}</span>}
+
+
+type Eip1193Provider = {
+ request(args:{method:string;params?:unknown[]|object}):Promise<unknown>;
+ on?(event:"accountsChanged"|"chainChanged",listener:(value:unknown)=>void):void;
+ removeListener?(event:"accountsChanged"|"chainChanged",listener:(value:unknown)=>void):void;
+};
+declare global { interface Window { ethereum?:Eip1193Provider } }
+
+function WalletPanel(){
+ const [account,setAccount]=useState("");
+ const [chainId,setChainId]=useState("");
+ const [walletError,setWalletError]=useState("");
+ const [connecting,setConnecting]=useState(false);
+ const provider=typeof window!=="undefined"?window.ethereum:undefined;
+ const updateAccount=(value:unknown)=>setAccount(Array.isArray(value)&&typeof value[0]==="string"?value[0]:"");
+ const updateChain=(value:unknown)=>setChainId(typeof value==="string"?value:"");
+ useEffect(()=>{
+  if(!provider?.on)return;
+  const accountsChanged=(value:unknown)=>updateAccount(value);
+  const chainChanged=(value:unknown)=>updateChain(value);
+  provider.on("accountsChanged",accountsChanged);
+  provider.on("chainChanged",chainChanged);
+  void provider.request({method:"eth_accounts"}).then(updateAccount).catch(()=>{});
+  void provider.request({method:"eth_chainId"}).then(updateChain).catch(()=>{});
+  return ()=>{provider.removeListener?.("accountsChanged",accountsChanged);provider.removeListener?.("chainChanged",chainChanged);};
+ },[provider]);
+ async function connect(){
+  if(!provider){setWalletError("No EIP-1193 wallet detected. Install or open MetaMask, then reload this page.");return;}
+  setConnecting(true);setWalletError("");
+  try{
+   const accounts=await provider.request({method:"eth_requestAccounts"});
+   updateAccount(accounts);
+   const chain=await provider.request({method:"eth_chainId"});
+   updateChain(chain);
+  }catch(error){
+   setWalletError(error instanceof Error?error.message:"Wallet connection was not completed.");
+  }finally{setConnecting(false);}
+ }
+ const network=chainId?({"0x7a69":"Hardhat Local","0x539":"Hardhat Local","0x1":"Ethereum Mainnet","0xaa36a7":"Sepolia Testnet"} as Record<string,string>)[chainId]||"Unknown network":"Not connected";
+ return <div className="roadmap-card" id="web3">
+  <div className="roadmap-icon"><WalletCards size={18}/></div><span className="soon">WALLET CONNECTION</span>
+  <h3>Web3 wallet readiness</h3>
+  <p>Connect an injected EIP-1193 wallet and inspect the active account and chain. This panel does not request signatures or send transactions.</p>
+  <div className="wallet-details">
+   <div><small>ACCOUNT</small><b>{account?account.slice(0,6)+"…"+account.slice(-4):"Not connected"}</b></div>
+   <div><small>NETWORK</small><b>{network}</b></div>
+  </div>
+  <button className="button secondary" type="button" onClick={()=>void connect()} disabled={connecting}>{connecting?<LoaderCircle size={15} className="spin"/>:<WalletCards size={15}/>} {account?"Reconnect wallet":"Connect wallet"}</button>
+  {walletError&&<div className="feedback error"><XCircle size={14}/>{walletError}</div>}
+  <p className="form-footnote"><LockKeyhole size={13}/>No seed phrase access · No transaction signing · No funds moved</p>
+ </div>;
+}
