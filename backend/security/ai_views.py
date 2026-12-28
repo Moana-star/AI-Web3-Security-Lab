@@ -15,7 +15,7 @@ class SecurityEventAIAnalysisView(APIView):
     permission_classes = [IsAuthenticated, IsAnalystOrAdmin]
 
     def post(self, request, event_id):
-        event = get_object_or_404(SecurityEvent, pk=event_id)
+        event = get_object_or_404(SecurityEvent, pk=event_id, owner=request.user)
         try:
             explanation = explain_event(event)
         except AIConfigurationError as exc:
