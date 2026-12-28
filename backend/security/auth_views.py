@@ -1,15 +1,15 @@
-from rest_framework.authtoken.views import ObtainAuthToken
 from rest_framework.authtoken.models import Token
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.authtoken.views import ObtainAuthToken
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.throttling import AnonRateThrottle
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 
 class LabTokenView(ObtainAuthToken):
-    """Issue a DRF token after Django's configured password authentication."""
-    def post(self, request, *args, **kwargs):
-        response = super().post(request, *args, **kwargs)
-        return response
+    """Issue a DRF token with anonymous login throttling enabled."""
+    permission_classes = [AllowAny]
+    throttle_classes = [AnonRateThrottle]
 
 
 class CurrentUserView(APIView):
