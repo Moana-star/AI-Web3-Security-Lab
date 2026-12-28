@@ -2,12 +2,6 @@ import React, { useMemo, useState } from "react";
 import { ethers } from "ethers";
 import { LoaderCircle, WalletCards, RefreshCw, XCircle, CheckCircle2 } from "lucide-react";
 
-declare global {
-  interface Window {
-    ethereum?: ethers.Eip1193Provider;
-  }
-}
-
 const ABI = [
   "function owner() view returns (address)",
   "function deposit() payable",
