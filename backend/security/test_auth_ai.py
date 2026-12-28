@@ -117,11 +117,13 @@ class TokenAuthenticationAndAITests(APITestCase):
         user = User.objects.create_user(username="researcher", password="Safe-demo-pass-2026!")
         user.groups.add(researcher)
         token = Token.objects.create(user=user)
+        self.event.owner = user
+        self.event.save(update_fields=["owner"])
         self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
         response = self.client.post(
             f"/api/v1/events/{self.event.pk}/ai-analysis/", {}, format="json"
         )
-        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.status_code, 403)
 
     @override_settings(REST_FRAMEWORK={"DEFAULT_THROTTLE_RATES": {"anon": "1/min"}})
     def test_login_endpoint_throttles_anonymous_attempts(self):
