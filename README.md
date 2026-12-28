@@ -157,7 +157,7 @@ GitHub Actions runs Django checks, Python tests, the React/TypeScript production
 
 - [x] Django REST API foundation and event persistence
 - [x] Explainable deterministic security classification
-- [x] React + TypeScript dashboard with protected API connection
+- [x] React + TypeScript dashboard with protected API connection\n- [x] Analyst review/reopen workflow with append-only status-transition history
 - [x] Groq-compatible bounded AI adapter and mocked tests
 - [x] Solidity compile/test workflow in CI
 - [ ] Successful live Groq API smoke test using an operator-owned key
