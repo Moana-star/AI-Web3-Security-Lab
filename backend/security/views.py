@@ -56,20 +56,26 @@ class SecurityEventReviewView(APIView):
     permission_classes = [HasLabAPIKey]
 
     def post(self, request, event_id):
-        event = get_object_or_404(SecurityEvent, pk=event_id)
         serializer = SecurityEventReviewSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-
         new_status = serializer.validated_data["status"]
         note = serializer.validated_data.get("note", "").strip()
 
-        if new_status == event.status:
-            return Response(
-                {"detail": f"Event is already {new_status}.", "event": SecurityEventSerializer(event).data},
-                status=status.HTTP_200_OK,
-            )
-
         with transaction.atomic():
+            # Lock the row so concurrent review requests cannot record a stale transition.
+            event = get_object_or_404(
+                SecurityEvent.objects.select_for_update(),
+                pk=event_id,
+            )
+            if new_status == event.status:
+                return Response(
+                    {
+                        "detail": f"Event is already {new_status}.",
+                        "event": SecurityEventSerializer(event).data,
+                    },
+                    status=status.HTTP_200_OK,
+                )
+
             previous_status = event.status
             event.status = new_status
             event.save(update_fields=["status"])
@@ -89,7 +95,6 @@ class SecurityEventReviewView(APIView):
             },
             status=status.HTTP_200_OK,
         )
-
 
 class SecurityEventHistoryView(APIView):
     authentication_classes = []
