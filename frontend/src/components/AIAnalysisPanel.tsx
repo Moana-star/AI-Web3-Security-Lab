@@ -47,8 +47,8 @@ export default function AIAnalysisPanel({ events, apiBase, onAuthenticated }: Pr
     finally { setBusy(false); }
   }
 
-  return <section className="panel" style={{padding:24, marginBottom:24}}>
-    <div className="panel-title"><div className="panel-icon"><Bot size={18}/></div><div><h2>AI-assisted investigation</h2><p>Analyst/admin sign-in · server-side Groq key · advisory output only</p></div></div>
+  return <section id="ai" className="panel ai-panel" style={{padding:24, marginBottom:24}}>
+    <div className="panel-title"><div className="panel-icon"><Bot size={18}/></div><div><h2>AI Analysis</h2><p>Analyst/admin sign-in · server-side Groq key · advisory output only</p></div></div>
     {!token ? <div className="connection-controls">
       <input aria-label="Analyst username" value={username} onChange={e=>setUsername(e.target.value)} placeholder="Django username" autoComplete="username"/>
       <input aria-label="Analyst password" type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Password" autoComplete="current-password"/>
