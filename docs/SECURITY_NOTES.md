@@ -2,36 +2,45 @@
 
 ## Assets
 
-- Security-event records and analyst context
-- API access key during local development
+- Analyst-reported event records and context
+- Django user credentials and persistent API tokens
 - Django signing secret and database credentials
-- Future smart-contract deployment keys and wallet material
+- Server-side Groq API key
+- Local development wallet and disposable Hardhat test accounts
 
-## Current controls
+## Controls and limitations
 
 | Threat | Current control | Limitation |
 |---|---|---|
-| Unauthorized event API access | Required server-side API key; constant-time comparison; fail-closed when unset | Shared development key, not user identity or per-user authorization |
-| Malformed input | DRF serializer validation, field limits and hostname/identifier allowlist | Not a substitute for domain-specific validation |
-| Client-supplied severity | Severity is computed server-side | Rules are simple and need domain review |
-| Unbounded event listing | API returns at most the latest 100 records | Pagination and retention controls are future work |\n| Review-state tampering | Protected review endpoint validates allowed states and writes state plus audit entry atomically | Shared key is not individual identity; database operators remain trusted |
-| Browser key persistence | Key remains in React component memory | A browser session can still be inspected by its operator; do not use a privileged key on an untrusted device |
-| Clickjacking / MIME sniffing | Django security response settings | HTTPS, HSTS and proxy settings must be configured in production |
+| Unauthenticated API access | DRF token authentication and authenticated permissions | Persistent tokens; no MFA or short-lived token rotation |
+| Role escalation | Django groups checked by endpoint permission classes | Admin/group assignment is an operator responsibility |
+| Shared credential exposure | Legacy API-key fallback only when DEBUG is enabled | Shared key remains unsuitable for production |
+| Malformed event input | DRF serializer validation and field bounds | Rules are simple and require domain-specific review |
+| Client-supplied severity | Severity computed server-side | Deterministic rules are not a trained detector |
+| AI prompt injection | Event fields are labelled untrusted; system prompt instructs model to ignore embedded instructions | Prompting is not a complete security boundary; output must be treated as untrusted |
+| AI data over-sharing | Explicit allowlist and bounded fields; target and record ID excluded | Remaining event context may still contain sensitive text; use synthetic/sanitized records |
+| Provider outage / abuse | HTTP timeout, safe error handling and explicit 429 response | No retry queue, provider circuit breaker or live SLA |
+| Review-state tampering | Role-gated endpoint; state change and audit row are atomic | Database operators remain trusted |
+| Cross-user data exposure | Role-gated API | Event rows are currently shared across authorized roles; no per-user/tenant isolation |
+| Wallet network misuse | UI checks chain ID 31337 before contract calls | Browser wallet security remains the operator's responsibility |
+| Contract vulnerabilities | Automated local tests and explicit educational scope | No independent audit; do not use real funds |
 
 ## Safe-use boundaries
 
-- The event intake endpoint records analyst-reported observations only. It never probes the submitted target.
-- The rules engine is deterministic and must not be represented as a trained AI detector.
-- Review history records the shared development-key actor, not a named individual; it must not be represented as non-repudiable per-user audit evidence.\n- The local API key is a development gate. Production requires OIDC or equivalent identity, scoped roles, rotation, rate limits, secure transport and monitoring.
-- Keep `.env`, database files, private keys and wallet seed phrases out of Git.
-- Do not deploy experimental smart contracts with real funds. Arrange independent review before production use.
+- The event intake API records reported observations. It never probes, resolves or connects to the submitted target.
+- The classification engine is deterministic Python logic, not a trained AI detector.
+- AI explanations are advisory and may be wrong or manipulated. Verify evidence independently before taking action.
+- Never send credentials, tokens, private keys, customer records or confidential incident details to the AI provider.
+- The local contract is an educational sample, not audited production code. Use disposable Hardhat accounts and chain ID 31337 only.
+- Do not deploy with real funds or enable automated response based on model output.
 
-## Review checklist before deployment
+## Before any production deployment
 
-- [ ] Set `DEBUG=false` and a high-entropy secret.
-- [ ] Restrict allowed hosts and CORS origins.
-- [ ] Enforce HTTPS and secure cookies at the application/proxy boundary.
-- [ ] Replace the shared key with managed identity and scoped authorization.
-- [ ] Add structured audit logging, retention and backup/restore tests.
-- [ ] Run dependency and static-analysis scans.
-- [ ] Review privacy, data minimization and incident-response procedures.
+- [ ] Replace DRF persistent tokens with managed OIDC/session design, MFA, expiry and rotation.
+- [ ] Implement per-user or per-tenant event ownership and object-level authorization.
+- [ ] Add login throttling, monitoring, alerting and account recovery.
+- [ ] Enforce HTTPS, explicit hosts/CORS, secure secrets management and backups.
+- [ ] Review data retention, privacy, consent and provider terms.
+- [ ] Add AI output schema validation and human approval workflow.
+- [ ] Run dependency, static-analysis and penetration tests.
+- [ ] Obtain independent smart-contract review and formalize wallet custody policy.
