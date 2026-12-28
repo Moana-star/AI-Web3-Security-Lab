@@ -1,6 +1,8 @@
 from unittest.mock import patch
 
 from django.contrib.auth.models import Group, User
+from django.core.cache import cache
+from django.test import override_settings
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APITestCase
 
@@ -15,6 +17,7 @@ class TokenAuthenticationAndAITests(APITestCase):
         self.token = Token.objects.create(user=self.user)
         self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.token.key}")
         self.event = SecurityEvent.objects.create(
+            owner=self.user,
             target="demo.example.test",
             event_type="repeated_auth_failures",
             context="Synthetic repeated login failures.",
@@ -33,7 +36,7 @@ class TokenAuthenticationAndAITests(APITestCase):
         self.assertFalse(Token.objects.filter(user=self.user).exists())
 
     @patch("security.ai_views.explain_event", return_value="Synthetic triage explanation.")
-    def test_analyst_can_request_bounded_ai_explanation(self, explain):
+    def test_analyst_can_request_owned_event_ai_explanation(self, explain):
         response = self.client.post(
             f"/api/v1/events/{self.event.pk}/ai-analysis/", {}, format="json"
         )
@@ -50,6 +53,8 @@ class TokenAuthenticationAndAITests(APITestCase):
         }, format="json")
         self.assertEqual(response.status_code, 201)
         event_id = response.data["id"]
+        created = SecurityEvent.objects.get(pk=event_id)
+        self.assertEqual(created.owner, self.user)
         reviewed = self.client.post(
             f"/api/v1/events/{event_id}/review/",
             {"status": "reviewed", "note": "Reviewed by authenticated analyst."},
@@ -72,10 +77,33 @@ class TokenAuthenticationAndAITests(APITestCase):
         self.assertEqual(created.status_code, 201)
         denied = self.client.post(
             f"/api/v1/events/{created.data['id']}/review/",
-            {"status": "reviewed"},
-            format="json",
+            {"status": "reviewed"}, format="json",
         )
         self.assertEqual(denied.status_code, 403)
+
+    def test_user_cannot_read_or_analyze_another_users_event(self):
+        other = User.objects.create_user(username="other-analyst", password="Safe-demo-pass-2026!")
+        group = Group.objects.get(name="analyst")
+        other.groups.add(group)
+        other_token = Token.objects.create(user=other)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {other_token.key}")
+
+        self.assertEqual(self.client.get("/api/v1/events/").data, [])
+        self.assertEqual(
+            self.client.post(f"/api/v1/events/{self.event.pk}/ai-analysis/", {}, format="json").status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/api/v1/events/{self.event.pk}/review/",
+                {"status": "reviewed"}, format="json",
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.get(f"/api/v1/events/{self.event.pk}/history/").status_code,
+            404,
+        )
 
     def test_unauthenticated_ai_request_is_rejected(self):
         self.client.credentials()
@@ -93,4 +121,17 @@ class TokenAuthenticationAndAITests(APITestCase):
         response = self.client.post(
             f"/api/v1/events/{self.event.pk}/ai-analysis/", {}, format="json"
         )
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 404)
+
+    @override_settings(REST_FRAMEWORK={"DEFAULT_THROTTLE_RATES": {"anon": "1/min"}})
+    def test_login_endpoint_throttles_anonymous_attempts(self):
+        cache.clear()
+        self.client.credentials()
+        first = self.client.post("/api/v1/auth/token/", {
+            "username": "not-a-user", "password": "wrong"
+        }, format="json")
+        second = self.client.post("/api/v1/auth/token/", {
+            "username": "not-a-user", "password": "wrong"
+        }, format="json")
+        self.assertEqual(first.status_code, 400)
+        self.assertEqual(second.status_code, 429)
