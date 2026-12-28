@@ -5,7 +5,17 @@ from urllib.parse import urlparse, unquote
 BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "local-only-insecure-key-change-before-deployment")
 DEBUG = os.getenv("DJANGO_DEBUG", "true").lower() == "true"
-ALLOWED_HOSTS = [host.strip() for host in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",") if host.strip()]
+CONFIGURED_HOSTS = [
+    host.strip()
+    for host in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",")
+    if host.strip()
+]
+# Keep the deployed Render hostname as an explicit safe fallback. This avoids
+# an environment-variable omission taking the production API offline.
+ALLOWED_HOSTS = list(dict.fromkeys([
+    "ai-web3-security-lab-api.onrender.com",
+    *CONFIGURED_HOSTS,
+]))
 
 if not DEBUG and SECRET_KEY == "local-only-insecure-key-change-before-deployment":
     raise RuntimeError("DJANGO_SECRET_KEY must be set to a unique secret when DEBUG is disabled.")
