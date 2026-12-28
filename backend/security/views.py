@@ -1,4 +1,4 @@
-from django.db import transaction
+from django.db import connection, transaction, OperationalError
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.authentication import TokenAuthentication
@@ -29,7 +29,20 @@ class HealthView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
-        return Response({"status": "ok", "service": "ai-web3-security-lab-api"})
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1")
+                cursor.fetchone()
+        except OperationalError:
+            return Response(
+                {"status": "degraded", "service": "ai-web3-security-lab-api", "database": "unavailable"},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return Response({
+            "status": "ok",
+            "service": "ai-web3-security-lab-api",
+            "database": "connected",
+        })
 
 
 class SecurityEventListCreateView(APIView):
