@@ -129,8 +129,8 @@ GitHub Actions checks the Django app, React production build, Solidity compile/t
 - Event severity is assigned by a deterministic Python ruleset. It is not a trained ML detector, live sensor or network scanner.
 - Events are analyst-reported observations. The API does not probe, resolve, scan or connect to submitted targets.
 - AI analysis is optional, bounded and advisory. No shell execution, autonomous tools, remediation, or transaction signing is exposed to the model.
-- DRF token authentication is persistent until logout or manual revocation; it is not a short-lived OAuth/OIDC session. Production requires token lifecycle controls, MFA/SSO and rate-limited authentication.
-- Event records are currently shared across authorized lab roles; per-user or per-tenant ownership isolation is not implemented. Do not store real customer or confidential incident data.
+- DRF token authentication is persistent until logout or manual revocation. Anonymous login attempts are throttled, but this is not a short-lived OAuth/OIDC session. Production requires token expiry/rotation, MFA/SSO, account recovery and stronger abuse monitoring.
+- Token-authenticated event records are scoped to their creating user, including review, history and AI endpoints. Legacy shared-key records remain unowned and are accessible only through the DEBUG-only compatibility path. This is single-user ownership, not organization/tenant administration. Do not store real customer or confidential incident data.
 - The OwnerVault is an educational example and has not been independently audited. Its browser workflow is intended only for local Hardhat chain 31337.
 - No production deployment, live monitoring, automated blocking, mainnet interaction or real-fund handling is claimed.
 
