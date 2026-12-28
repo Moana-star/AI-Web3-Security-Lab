@@ -47,7 +47,7 @@ React + TypeScript
 - **Admin:** analyst capabilities and reserved administrative role.
 - **Unauthenticated:** protected endpoints are denied.
 
-The legacy shared `X-Lab-API-Key` route is retained only for local compatibility while Django `DEBUG=true`. Token authentication is the integrated identity path. DRF tokens are persistent until revoked; production requires a managed identity design, expiry/rotation, MFA and login throttling.
+The legacy shared `X-Lab-API-Key` route is retained only for local compatibility while Django `DEBUG=true`. Token authentication is the integrated identity path. DRF tokens are persistent until revoked. Anonymous login attempts are throttled; production requires a managed identity design, expiry/rotation, MFA and account recovery.
 
 ## Data and trust boundaries
 
@@ -56,7 +56,7 @@ The legacy shared `X-Lab-API-Key` route is retained only for local compatibility
 - Only an explicit allowlist of event fields is sent to the external AI provider. Target hostnames and record IDs are excluded.
 - AI output is untrusted advisory text; it cannot invoke tools or perform remediation.
 - Wallet operations are independent of the AI service. The wallet UI rejects networks other than local Hardhat chain ID 31337.
-- The current event model is shared across authorized lab roles. Per-user/per-tenant row ownership is not implemented; use synthetic data only.
+- Token-authenticated event rows are scoped to their creating user for listing, review, history and AI requests. Legacy shared-key rows remain unowned and accessible only through the DEBUG-only compatibility path. This is per-user ownership, not multi-tenant organization administration; use synthetic data only.
 
 ## Web3 workflow
 
