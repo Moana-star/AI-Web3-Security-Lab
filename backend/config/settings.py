@@ -7,13 +7,13 @@ SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "local-only-insecure-key-change-befo
 DEBUG = os.getenv("DJANGO_DEBUG", "true").lower() == "true"
 CONFIGURED_HOSTS = [
     host.strip()
-    for host in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",")
+    for host in os.getenv("DJANGO_ALLOWED_HOSTS", ".vercel.app,localhost,127.0.0.1,testserver").split(",")
     if host.strip()
 ]
 # Keep the deployed Render hostname as an explicit safe fallback. This avoids
 # an environment-variable omission taking the production API offline.
 ALLOWED_HOSTS = list(dict.fromkeys([
-    "ai-web3-security-lab-api.onrender.com",
+    ".vercel.app",
     *CONFIGURED_HOSTS,
 ]))
 
