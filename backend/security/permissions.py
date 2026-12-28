@@ -5,6 +5,8 @@ from rest_framework.permissions import BasePermission
 
 
 def _has_key(request):
+    if not settings.DEBUG:
+        return False
     configured = settings.LAB_API_KEY
     supplied = request.headers.get("X-Lab-API-Key", "")
     return bool(configured and supplied and secrets.compare_digest(supplied, configured))
