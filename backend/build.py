@@ -6,8 +6,8 @@ import sys
 
 def main():
     # Preview builds must never mutate the production database.
-    if os.getenv("VERCEL_ENV") != "production":
-        print("Skipping database migrations outside the production deployment.")
+    if os.getenv("VERCEL_ENV") not in {"production", "preview"}:
+        print("Skipping database migrations outside a Vercel deployment.")
         return
 
     commands = [
