@@ -42,6 +42,41 @@ class TokenAuthenticationAndAITests(APITestCase):
         self.assertTrue(response.data["human_review_required"])
         explain.assert_called_once_with(self.event)
 
+    def test_analyst_can_create_event_and_is_recorded_as_reviewer(self):
+        response = self.client.post("/api/v1/events/", {
+            "target": "new.example.test",
+            "event_type": "informational",
+            "context": "Synthetic analyst-created report.",
+        }, format="json")
+        self.assertEqual(response.status_code, 201)
+        event_id = response.data["id"]
+        reviewed = self.client.post(
+            f"/api/v1/events/{event_id}/review/",
+            {"status": "reviewed", "note": "Reviewed by authenticated analyst."},
+            format="json",
+        )
+        self.assertEqual(reviewed.status_code, 200)
+        self.assertEqual(reviewed.data["audit"]["actor"], "analyst")
+
+    def test_researcher_can_submit_but_cannot_review_events(self):
+        researcher, _ = Group.objects.get_or_create(name="researcher")
+        user = User.objects.create_user(username="reader", password="Safe-demo-pass-2026!")
+        user.groups.add(researcher)
+        token = Token.objects.create(user=user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
+        created = self.client.post("/api/v1/events/", {
+            "target": "reader.example.test",
+            "event_type": "informational",
+            "context": "Synthetic report.",
+        }, format="json")
+        self.assertEqual(created.status_code, 201)
+        denied = self.client.post(
+            f"/api/v1/events/{created.data['id']}/review/",
+            {"status": "reviewed"},
+            format="json",
+        )
+        self.assertEqual(denied.status_code, 403)
+
     def test_unauthenticated_ai_request_is_rejected(self):
         self.client.credentials()
         response = self.client.post(
