@@ -4,7 +4,7 @@ from rest_framework.test import APITestCase
 from .models import SecurityEvent, SecurityEventAudit
 
 
-@override_settings(LAB_API_KEY="test-lab-key")
+@override_settings(LAB_API_KEY="test-lab-key", DEBUG=True)
 class SecurityEventAPITests(APITestCase):
     def setUp(self):
         self.headers = {"HTTP_X_LAB_API_KEY": "test-lab-key"}
