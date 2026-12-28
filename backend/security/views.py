@@ -17,6 +17,13 @@ from .serializers import (
 )
 
 
+def events_visible_to(request):
+    """Token users see only their own records; the DEBUG shared key sees legacy unowned rows."""
+    if request.user and request.user.is_authenticated:
+        return SecurityEvent.objects.filter(owner=request.user)
+    return SecurityEvent.objects.filter(owner__isnull=True)
+
+
 class HealthView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
@@ -30,7 +37,7 @@ class SecurityEventListCreateView(APIView):
     permission_classes = [HasLabAPIKey]
 
     def get(self, request):
-        events = SecurityEvent.objects.all()[:100]
+        events = events_visible_to(request)[:100]
         return Response(SecurityEventSerializer(events, many=True).data)
 
     def post(self, request):
@@ -40,7 +47,9 @@ class SecurityEventListCreateView(APIView):
             serializer.validated_data["event_type"],
             serializer.validated_data.get("context", ""),
         )
+        owner = request.user if request.user.is_authenticated else None
         event = serializer.save(
+            owner=owner,
             severity=analysis.severity,
             explanation=analysis.explanation,
         )
@@ -48,7 +57,7 @@ class SecurityEventListCreateView(APIView):
 
 
 class SecurityEventReviewView(APIView):
-    """Record a review-state transition and its audit entry atomically."""
+    """Record an authorized review-state transition and audit entry atomically."""
     authentication_classes = [TokenAuthentication]
     permission_classes = [HasLabAPIKeyOrAnalyst]
 
@@ -59,7 +68,9 @@ class SecurityEventReviewView(APIView):
         note = serializer.validated_data.get("note", "").strip()
 
         with transaction.atomic():
-            event = get_object_or_404(SecurityEvent.objects.select_for_update(), pk=event_id)
+            event = get_object_or_404(
+                events_visible_to(request).select_for_update(), pk=event_id
+            )
             if new_status == event.status:
                 return Response({
                     "detail": f"Event is already {new_status}.",
@@ -88,6 +99,6 @@ class SecurityEventHistoryView(APIView):
     permission_classes = [HasLabAPIKeyOrAnalyst]
 
     def get(self, request, event_id):
-        event = get_object_or_404(SecurityEvent, pk=event_id)
+        event = get_object_or_404(events_visible_to(request), pk=event_id)
         entries = event.audit_entries.all()
         return Response(SecurityEventAuditSerializer(entries, many=True).data)
