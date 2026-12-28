@@ -12,7 +12,7 @@
 
 | Threat | Current control | Limitation |
 |---|---|---|
-| Unauthenticated API access | DRF token authentication and authenticated permissions | Persistent tokens; no MFA or short-lived token rotation |
+| Unauthenticated API access | DRF token authentication, authenticated permissions and anonymous login throttling | Persistent tokens; no MFA or short-lived token rotation |
 | Role escalation | Django groups checked by endpoint permission classes | Admin/group assignment is an operator responsibility |
 | Shared credential exposure | Legacy API-key fallback only when DEBUG is enabled | Shared key remains unsuitable for production |
 | Malformed event input | DRF serializer validation and field bounds | Rules are simple and require domain-specific review |
@@ -21,7 +21,7 @@
 | AI data over-sharing | Explicit allowlist and bounded fields; target and record ID excluded | Remaining event context may still contain sensitive text; use synthetic/sanitized records |
 | Provider outage / abuse | HTTP timeout, safe error handling and explicit 429 response | No retry queue, provider circuit breaker or live SLA |
 | Review-state tampering | Role-gated endpoint; state change and audit row are atomic | Database operators remain trusted |
-| Cross-user data exposure | Role-gated API | Event rows are currently shared across authorized roles; no per-user/tenant isolation |
+| Cross-user data exposure | Owner-scoped event queries across list, review, history and AI endpoints | Per-user ownership is implemented; organization/tenant sharing and admin-wide access are not |
 | Wallet network misuse | UI checks chain ID 31337 before contract calls | Browser wallet security remains the operator's responsibility |
 | Contract vulnerabilities | Automated local tests and explicit educational scope | No independent audit; do not use real funds |
 
@@ -37,8 +37,8 @@
 ## Before any production deployment
 
 - [ ] Replace DRF persistent tokens with managed OIDC/session design, MFA, expiry and rotation.
-- [ ] Implement per-user or per-tenant event ownership and object-level authorization.
-- [ ] Add login throttling, monitoring, alerting and account recovery.
+- [ ] Add organization/tenant-level access rules if shared team workspaces are introduced.
+- [ ] Add monitoring, alerting, account recovery and token expiry/rotation.
 - [ ] Enforce HTTPS, explicit hosts/CORS, secure secrets management and backups.
 - [ ] Review data retention, privacy, consent and provider terms.
 - [ ] Add AI output schema validation and human approval workflow.
