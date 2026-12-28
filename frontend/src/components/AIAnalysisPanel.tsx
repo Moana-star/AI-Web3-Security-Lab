@@ -2,9 +2,9 @@ import { useState } from "react";
 import { Bot, LoaderCircle, LockKeyhole, ShieldCheck, XCircle } from "lucide-react";
 
 type EventOption = { id: string; target: string; event_type: string; severity: string };
-type Props = { events: EventOption[]; apiBase: string };
+type Props = { events: EventOption[]; apiBase: string; onAuthenticated: (token: string) => void };
 
-export default function AIAnalysisPanel({ events, apiBase }: Props) {
+export default function AIAnalysisPanel({ events, apiBase, onAuthenticated }: Props) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [token, setToken] = useState("");
@@ -24,6 +24,7 @@ export default function AIAnalysisPanel({ events, apiBase }: Props) {
       const data = await response.json();
       if (!response.ok || !data.token) throw new Error(data.non_field_errors?.[0] || "Sign-in failed. Check credentials and backend availability.");
       setToken(data.token);
+      onAuthenticated(data.token);
       setPassword("");
       setNotice("Authenticated. Token is held in page memory only.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not authenticate."); }
@@ -59,7 +60,7 @@ export default function AIAnalysisPanel({ events, apiBase }: Props) {
         {events.map(event=><option key={event.id} value={event.id}>{event.target} · {event.event_type} · {event.severity}</option>)}
       </select>
       <button className="button primary" type="button" onClick={()=>void analyze()} disabled={busy||!selectedId}>{busy?<LoaderCircle size={15} className="spin"/>:<Bot size={15}/>} Explain event</button>
-      <button className="button ghost" type="button" onClick={()=>{setToken("");setAnalysis("");setNotice("Signed out of AI analysis.");}}>Sign out</button>
+      <button className="button ghost" type="button" onClick={()=>{setToken("");onAuthenticated("");setAnalysis("");setNotice("Signed out of AI analysis.");}}>Sign out</button>
     </div>}
     {error&&<div className="feedback error"><XCircle size={14}/>{error}</div>}
     {notice&&<div className="feedback success">{notice}</div>}
