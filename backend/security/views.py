@@ -1,13 +1,14 @@
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import status
+from rest_framework.authentication import TokenAuthentication
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .analyzer import analyze_event
 from .models import SecurityEvent, SecurityEventAudit
-from .permissions import HasLabAPIKey
+from .permissions import HasLabAPIKey, HasLabAPIKeyOrAnalyst
 from .serializers import (
     SecurityEventAuditSerializer,
     SecurityEventCreateSerializer,
@@ -25,7 +26,7 @@ class HealthView(APIView):
 
 
 class SecurityEventListCreateView(APIView):
-    authentication_classes = []
+    authentication_classes = [TokenAuthentication]
     permission_classes = [HasLabAPIKey]
 
     def get(self, request):
@@ -43,17 +44,13 @@ class SecurityEventListCreateView(APIView):
             severity=analysis.severity,
             explanation=analysis.explanation,
         )
-        return Response(
-            SecurityEventSerializer(event).data,
-            status=status.HTTP_201_CREATED,
-        )
+        return Response(SecurityEventSerializer(event).data, status=status.HTTP_201_CREATED)
 
 
 class SecurityEventReviewView(APIView):
     """Record a review-state transition and its audit entry atomically."""
-
-    authentication_classes = []
-    permission_classes = [HasLabAPIKey]
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [HasLabAPIKeyOrAnalyst]
 
     def post(self, request, event_id):
         serializer = SecurityEventReviewSerializer(data=request.data)
@@ -62,19 +59,12 @@ class SecurityEventReviewView(APIView):
         note = serializer.validated_data.get("note", "").strip()
 
         with transaction.atomic():
-            # Lock the row so concurrent review requests cannot record a stale transition.
-            event = get_object_or_404(
-                SecurityEvent.objects.select_for_update(),
-                pk=event_id,
-            )
+            event = get_object_or_404(SecurityEvent.objects.select_for_update(), pk=event_id)
             if new_status == event.status:
-                return Response(
-                    {
-                        "detail": f"Event is already {new_status}.",
-                        "event": SecurityEventSerializer(event).data,
-                    },
-                    status=status.HTTP_200_OK,
-                )
+                return Response({
+                    "detail": f"Event is already {new_status}.",
+                    "event": SecurityEventSerializer(event).data,
+                }, status=status.HTTP_200_OK)
 
             previous_status = event.status
             event.status = new_status
@@ -84,21 +74,18 @@ class SecurityEventReviewView(APIView):
                 previous_status=previous_status,
                 new_status=new_status,
                 note=note,
-                # This is deliberately not presented as an individual identity.
-                actor="shared_api_key",
+                actor=request.user.get_username() if request.user.is_authenticated else "shared_api_key",
             )
 
-        return Response(
-            {
-                "event": SecurityEventSerializer(event).data,
-                "audit": SecurityEventAuditSerializer(audit).data,
-            },
-            status=status.HTTP_200_OK,
-        )
+        return Response({
+            "event": SecurityEventSerializer(event).data,
+            "audit": SecurityEventAuditSerializer(audit).data,
+        }, status=status.HTTP_200_OK)
+
 
 class SecurityEventHistoryView(APIView):
-    authentication_classes = []
-    permission_classes = [HasLabAPIKey]
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [HasLabAPIKeyOrAnalyst]
 
     def get(self, request, event_id):
         event = get_object_or_404(SecurityEvent, pk=event_id)
