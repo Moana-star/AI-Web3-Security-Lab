@@ -15,9 +15,9 @@ Tokens are sent as `Authorization: Token <token>`. The token endpoint is
 `POST /api/v1/auth/token/` with `username` and `password`. The current-user
 endpoint is `GET /api/v1/auth/me/`; logout is `POST /api/v1/auth/logout/`.
 
-The pre-existing X-Lab-API-Key endpoints remain available for the compatibility
-demo. They are a shared development credential and must not be described as
-individual identity or production-grade role-based access.
+The pre-existing X-Lab-API-Key header remains available only while Django DEBUG is enabled,
+for the compatibility demo. It is a shared development credential, does not represent
+individual identity, and is disabled automatically when DEBUG is false.
 
 ## AI endpoint
 
