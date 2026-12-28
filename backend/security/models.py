@@ -1,5 +1,6 @@
 import uuid
 
+from django.conf import settings
 from django.db import models
 
 
@@ -15,6 +16,13 @@ class SecurityEvent(models.Model):
         REVIEWED = "reviewed", "Reviewed"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="security_events",
+    )
     target = models.CharField(max_length=253)
     event_type = models.CharField(max_length=48)
     context = models.TextField(blank=True, max_length=1000)
@@ -26,10 +34,8 @@ class SecurityEvent(models.Model):
     class Meta:
         ordering = ["-created_at"]
         indexes = [
-            models.Index(
-                fields=["severity", "created_at"],
-                name="security_severity_created_idx",
-            )
+            models.Index(fields=["severity", "created_at"], name="security_severity_created_idx"),
+            models.Index(fields=["owner", "created_at"], name="security_owner_created_idx"),
         ]
 
     def __str__(self):
@@ -37,7 +43,7 @@ class SecurityEvent(models.Model):
 
 
 class SecurityEventAudit(models.Model):
-    """Append-only status-change record; actor identifies the shared key, not a person."""
+    """Append-only status-change record with the authenticated actor where available."""
 
     event = models.ForeignKey(
         SecurityEvent,
