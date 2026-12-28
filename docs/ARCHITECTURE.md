@@ -34,3 +34,9 @@ Analyst -> React + TypeScript dashboard
 ## Planned evolution
 
 The AI module should consume normalized event records through a bounded service interface, return structured evidence-linked findings and require analyst review. The Web3 module should expose only explicitly selected contract operations, use local development chains first and never handle production wallet secrets in the dashboard.
+
+## Analyst review and audit workflow
+
+A key holder can change an event between `open` and `reviewed` using `POST /api/v1/events/{id}/review/`. The transition and its note are written in one database transaction. The event history is available at `GET /api/v1/events/{id}/history/`. Repeating the current status is idempotent and does not create a duplicate audit row.
+
+The audit actor is deliberately recorded as `shared_api_key`. Because this development build has a shared credential and no individual user identity, the audit record does not claim to identify a specific analyst. Production attribution requires authenticated user identities and role-based authorization.
