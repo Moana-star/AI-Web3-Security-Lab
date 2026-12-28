@@ -4,7 +4,7 @@ from rest_framework.test import APITestCase
 from .models import SecurityEvent, SecurityEventAudit
 
 
-@override_settings(LAB_API_KEY="test-lab-key")
+@override_settings(LAB_API_KEY="test-lab-key", DEBUG=True)
 class SecurityEventAPITests(APITestCase):
     def setUp(self):
         self.headers = {"HTTP_X_LAB_API_KEY": "test-lab-key"}
@@ -30,7 +30,7 @@ class SecurityEventAPITests(APITestCase):
         self.assertEqual(response.data["status"], "ok")
 
     def test_event_endpoint_rejects_missing_key(self):
-        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertEqual(self.client.get(self.url).status_code, 401)
 
     def test_create_event_classifies_and_persists(self):
         response = self.client.post(
@@ -101,7 +101,7 @@ class SecurityEventAPITests(APITestCase):
             {"status": "reviewed"},
             format="json",
         )
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 401)
 
     def test_review_rejects_invalid_status(self):
         event = self.create_event()

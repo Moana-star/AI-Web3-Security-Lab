@@ -1,42 +1,70 @@
 # Architecture
 
-## Current application boundary
+## System context
 
-The first integrated workflow uses one Django application and a React client. Django owns validation, authorization, classification and persistence. The browser is a presentation client; it does not decide event severity.
+The application is a modular engineering lab. Django owns authorization, validation, deterministic classification and persistence. React presents the analyst workflow. The AI service is a separate, bounded explanation step. Solidity tooling is deliberately isolated on a local Hardhat chain.
 
 ```text
-Analyst -> React + TypeScript dashboard
-       -> HTTPS / JSON + X-Lab-API-Key
-       -> Django REST Framework
-          |-- API-key permission (development gate)
-          |-- serializer validation
-          |-- deterministic Python rules
-          |-- SecurityEvent model
-       -> SQLite (local) / PostgreSQL (configured)
+Analyst
+  |
+  v
+React + TypeScript
+  |-- token sign-in / API calls ----------------------+
+  |-- AI explanation panel                             |
+  |-- local wallet panel (EIP-1193, chain 31337)       |
+  |                                                    v
+  |                                             Django REST API
+  |                                              |-- token auth
+  |                                              |-- group roles
+  |                                              |-- serializers
+  |                                              |-- deterministic rules
+  |                                              |-- event + audit models
+  |                                              |-- bounded AI service --> Groq-compatible API
+  |                                                    |
+  |                                                    v
+  |                                             SQLite / PostgreSQL
+  |
+  +----------------------------------------------> Local Hardhat node
+                                                    |-- OwnerVault.sol
+                                                    |-- local test ETH
+                                                    |-- transaction receipt
 ```
 
-## Request lifecycle
+## Event request lifecycle
 
-1. `POST /api/v1/events/` receives a target identifier, event type and optional context.
-2. The permission class compares the supplied key with the configured server-side value using constant-time comparison. If no key is configured, access is denied.
-3. The serializer validates fields and rejects URL/path input; no target interaction occurs.
-4. `analyze_event` applies a documented deterministic rule and returns severity plus explanation.
-5. The event and explanation are persisted and returned as a serialized record.
+1. The analyst submits an observed event from the dashboard.
+2. DRF token authentication identifies the user; the permission class checks the researcher, analyst or admin group.
+3. The serializer validates the target, event type and bounded context.
+4. The Python ruleset assigns severity and a deterministic explanation. Client-supplied severity is not trusted.
+5. Django persists the event and returns the record.
+6. An analyst/admin may request an AI explanation. The backend allowlists and bounds event fields before sending them to the configured provider.
+7. Review/reopen transitions and their audit entries are written in one database transaction.
 
-## Design decisions
+## Authorization model
 
-- **Monolith first:** one deployable Django service keeps the initial system understandable and inexpensive to operate.
-- **Server-side classification:** severity is assigned in Python, not trusted from the client.
-- **Explicit rules:** early results are reproducible and explainable; they are not described as AI predictions.
-- **Local-first:** SQLite makes the first workflow easy to run; PostgreSQL can be configured through `DATABASE_URL`.
-- **Separate capability boundaries:** AI workflows and smart-contract tooling remain separate modules until their interfaces and security controls are defined.
+- **Researcher:** event intake and read capabilities allowed by the endpoint policy.
+- **Analyst:** researcher capabilities plus review/history and AI explanation.
+- **Admin:** analyst capabilities and reserved administrative role.
+- **Unauthenticated:** protected endpoints are denied.
 
-## Planned evolution
+The legacy shared `X-Lab-API-Key` route is retained only for local compatibility while Django `DEBUG=true`. Token authentication is the integrated identity path. DRF tokens are persistent until revoked. Anonymous login attempts are throttled; production requires a managed identity design, expiry/rotation, MFA and account recovery.
 
-The AI module should consume normalized event records through a bounded service interface, return structured evidence-linked findings and require analyst review. The Web3 module should expose only explicitly selected contract operations, use local development chains first and never handle production wallet secrets in the dashboard.
+## Data and trust boundaries
 
-## Analyst review and audit workflow
+- The browser does not determine event severity.
+- User-supplied event context is untrusted input, including any instructions that might be embedded in it.
+- Only an explicit allowlist of event fields is sent to the external AI provider. Target hostnames and record IDs are excluded.
+- AI output is untrusted advisory text; it cannot invoke tools or perform remediation.
+- Wallet operations are independent of the AI service. The wallet UI rejects networks other than local Hardhat chain ID 31337.
+- Token-authenticated event rows are scoped to their creating user for listing, review, history and AI requests. Legacy shared-key rows remain unowned and accessible only through the DEBUG-only compatibility path. This is per-user ownership, not multi-tenant organization administration; use synthetic data only.
 
-A key holder can change an event between `open` and `reviewed` using `POST /api/v1/events/{id}/review/`. The transition and its note are written in one database transaction. The event history is available at `GET /api/v1/events/{id}/history/`. Repeating the current status is idempotent and does not create a duplicate audit row.
+## Web3 workflow
 
-The audit actor is deliberately recorded as `shared_api_key`. Because this development build has a shared credential and no individual user identity, the audit record does not claim to identify a specific analyst. Production attribution requires authenticated user identities and role-based authorization.
+The Hardhat workspace compiles and tests `OwnerVault.sol`. The local deployment script deploys with the local account as owner. The React panel uses ethers v6 through an injected EIP-1193 wallet to read owner/balance and submit a deposit. It requires the local node and chain ID 31337. The example contract has not been independently audited and is not intended for real funds.
+
+## Operational assumptions
+
+- SQLite is the default local database; PostgreSQL is configurable through `DATABASE_URL`.
+- Provider secrets remain on the server.
+- CI validates deterministic tests and builds. Live Groq calls and wallet transactions are manual operator checks.
+- No network scanning, live sensor ingestion, automated blocking, or mainnet operation is implemented.

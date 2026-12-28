@@ -1,61 +1,65 @@
 # AI, Web3 & Application Security Lab
 
-A practical engineering lab that brings together application security, explainable AI workflows and Ethereum smart-contract assurance. It is built around working, independently testable modules—not broad claims that every capability is production-ready.
+A practical engineering portfolio project combining application security, a bounded AI-assisted investigation workflow, and local Ethereum smart-contract interaction. The repository is organized around testable modules and explicit security boundaries rather than claims of production readiness.
 
-**Current integrated workflow:** a Django REST API accepts an analyst-reported security event, validates it, applies a transparent Python ruleset, persists the event and its explanation, and returns the record to a React + TypeScript dashboard.
+## Current capabilities
 
-## Technology
+- **Django REST API:** validated security-event intake, deterministic severity classification, persistence, token authentication, and role-gated operations.
+- **React + TypeScript:** event dashboard, token sign-in, AI explanation panel, review workflow, and local contract interface.
+- **AI-assisted triage:** optional Groq-compatible explanation of a narrowly allowlisted event record. Output is advisory; a human must verify it.
+- **Solidity / Hardhat:** `OwnerVault` contract, automated contract tests, local-node deployment and read scripts, and a wallet UI restricted to chain ID 31337.
+- **Audit history:** status transitions are written atomically with the authenticated actor recorded where token authentication is used.
+
+## Architecture and technology
 
 | Layer | Technology | Responsibility |
 |---|---|---|
-| Backend | Python, Django, Django REST Framework | API, validation, persistence and access control |
-| Frontend | React, TypeScript, Vite | Security operations dashboard |
-| Database | SQLite locally; PostgreSQL through `DATABASE_URL` | Event records |
-| AI engineering | Python + Groq API | Bounded model-assisted explanation of supplied events |
-| Web3 | Solidity, Hardhat | Contract assurance and local Ethereum testing |
+| API | Python, Django, Django REST Framework | Validation, auth, roles, event persistence |
+| Frontend | React, TypeScript, Vite | Analyst workflow and local wallet UI |
+| Database | SQLite locally; PostgreSQL via `DATABASE_URL` | Event and audit records |
+| AI | Python, httpx, Groq-compatible API | Bounded explanation of reported events |
+| Web3 | Solidity 0.8.24, Hardhat, ethers v6 | Local contract tests and interaction |
 | Quality | Django tests, pytest, TypeScript build, Hardhat | Regression and build checks |
 
 ## Repository map
 
 ```text
-.
-├── backend/                 # Django API, models, migrations and tests
-├── frontend/                # React + TypeScript dashboard
-├── ai-agents/               # Deterministic demo and Groq-backed AI adapter
-├── blockchain/              # Solidity / Hardhat workspace
-├── practice/                # Standalone live-assessment coding exercises
-├── docs/                    # Architecture, threat model and demo notes
-└── .github/workflows/       # Automated quality checks
+backend/                 Django API, models, migrations and tests
+frontend/                React + TypeScript dashboard
+ai-agents/               Standalone bounded Groq adapter and tests
+blockchain/               Solidity contract, Hardhat scripts and tests
+practice/                 Python security assessment exercises
+docs/                     Architecture, security notes and demo guides
+.github/workflows/        Automated quality checks
 ```
 
-## Run locally
+## Local setup
 
-### Backend
+Use Python 3.11+, Node.js 20+, and npm. Start with synthetic data and a local development environment.
 
-Requires Python 3.11+.
+### 1. Backend
+
+From the repository root:
 
 ```bash
 cd backend
 python -m venv .venv
-# macOS/Linux
-source .venv/bin/activate
-# Windows PowerShell
-.venv\\Scripts\\Activate.ps1
+# Windows PowerShell:
+.venv\Scripts\Activate.ps1
+# macOS/Linux:
+# source .venv/bin/activate
 pip install -r requirements.txt
 python manage.py migrate
-python manage.py check
+python manage.py create_lab_roles
+python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Create a local `.env` from the root `.env.example`, then set a unique `LAB_API_KEY` and `DJANGO_SECRET_KEY`. Never commit real values.
+Create an analyst account in Django admin or use the superuser after assigning it to the `analyst` group. For a local demo only, the project supports a shared `X-Lab-API-Key` compatibility path while `DEBUG=true`; token authentication is the preferred integrated workflow. Do not use the shared key in a deployed environment.
 
-Health check: `http://127.0.0.1:8000/api/health/`
+Health endpoint: `http://127.0.0.1:8000/api/health/`
 
-Protected event API: `http://127.0.0.1:8000/api/v1/events/`
-
-Every event API request must include `X-Lab-API-Key`. The API fails closed if `LAB_API_KEY` is not configured.
-
-### Frontend
+### 2. Frontend
 
 In a second terminal:
 
@@ -65,107 +69,78 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`, enter the same local API key configured for Django, and connect. The key is held in page memory only; it is not written to local storage. Submit an event to see it classified and saved, then refresh to verify persistence.
+Open `http://localhost:5173`. Sign in with the Django analyst account in the AI panel. The token is held in React memory and is not written to browser storage. Set `VITE_API_BASE_URL` only when the API is hosted at a different origin; configure the matching backend CORS origin.
 
-For a deployed frontend on a different origin, configure `VITE_API_BASE_URL` and set the backend's `CORS_ALLOWED_ORIGINS`. Never put a privileged API key in a Vite environment variable: Vite variables are shipped to the browser.
+### 3. Optional AI provider
 
-## AI agent: Groq free API
+Set `GROQ_API_KEY` as a private server-side environment variable for the Django process. Optionally set `LLM_MODEL` and `LLM_BASE_URL`. Never put the provider key in a Vite variable, frontend code, repository file, issue, or chat message.
 
-The agent uses Groq's OpenAI-compatible chat completions endpoint. The default model is `openai/gpt-oss-120b`; model availability and free-tier limits can change, so check your Groq console if the account rejects that model.
+Only synthetic or sanitized records should be sent to an external AI provider. The adapter sends an allowlist of event type, severity, rule explanation and bounded analyst context. It does not send target hostnames, record identifiers, credentials or arbitrary model tools. Provider output is not proof and must be reviewed.
 
-1. Create a free account and API key at [Groq Console](https://console.groq.com/keys).
-2. Copy `ai-agents/.env.example` to a private local `.env` file (do not commit it).
-3. Set `GROQ_API_KEY` to your own key. The optional `LLM_MODEL` can be changed to another model currently enabled for your account.
-4. Install dependencies and run the adapter tests:
+### 4. Local Solidity demonstration
 
-```bash
-cd ai-agents
-python -m pip install -r requirements.txt
-pytest -q
-```
+See [Local end-to-end demo](docs/LOCAL_END_TO_END_DEMO.md). The contract workflow uses a disposable Hardhat chain with chain ID 31337. Never connect a funded wallet or use mainnet for this demonstration.
 
-The adapter sends only `event_type`, `severity` and a bounded `description` field. It does not send arbitrary event fields, credentials or environment variables. A 429 response is surfaced as a rate-limit message rather than retried in a loop.
+## API overview
 
-**Privacy boundary:** this is a free-tier external AI service. Use synthetic or sanitized test events only. Do not submit customer records, IP/user identifiers, internal incident details, secrets, tokens, private keys or confidential production logs. Review the provider's current data-use terms before any broader use.
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/api/v1/auth/token/` | Username/password; returns DRF token |
+| GET | `/api/v1/auth/me/` | Authenticated |
+| POST | `/api/v1/auth/logout/` | Authenticated; deletes token |
+| GET / POST | `/api/v1/events/` | Researcher, analyst or admin role |
+| POST | `/api/v1/events/{id}/review/` | Analyst/admin |
+| GET | `/api/v1/events/{id}/history/` | Analyst/admin |
+| POST | `/api/v1/events/{id}/ai-analysis/` | Analyst/admin; requires server-side AI key |
 
-The model explains supplied evidence; it does not independently verify it, scan systems, execute commands, call unrestricted tools, approve remediation, sign blockchain transactions or modify infrastructure. A human analyst remains responsible for decisions.
+Send token requests with `Authorization: Token <token>`. See [Authentication and AI API notes](docs/AUTH_AND_AI_API.md).
 
-## First end-to-end security workflow
+## Verification
 
-1. The analyst submits a hostname, event category and optional context.
-2. Django validates the input and checks the API key.
-3. The Python rules engine assigns severity and a human-readable explanation.
-4. Django stores the event in the database.
-5. The API returns the persisted record to the React dashboard.
-6. The optional AI adapter can explain a sanitized event record as a separate analyst-assist step.
-
-The current rules inspect only the submitted report. They do **not** scan, resolve, connect to or otherwise interact with the target. They are not a trained ML model, live network sensor or autonomous response system.
-
-## Web3 / Solidity
-
-The Hardhat workspace contains the educational `OwnerVault` contract and unit tests. GitHub Actions compiles and tests the contract. Keep deployments on a local Hardhat network for the assessment; do not use mainnet funds or real private keys. The dashboard includes a read-only EIP-1193 wallet connection panel for injected wallets such as MetaMask. It displays the connected account and chain only; contract reads/writes and transaction signing are not enabled.
-
-## Live technical assessment preparation
-
-Read [`docs/LIVE_ASSESSMENT_PLAYBOOK.md`](docs/LIVE_ASSESSMENT_PLAYBOOK.md) for practical tasks and follow-up questions across Python, Django, React, Solidity/Web3, AI agents and cybersecurity. The first Python exercise includes a reference implementation and edge-case tests:
+Run the checks from the relevant directories:
 
 ```bash
-python -m pip install pytest
-python -m pytest practice/python_security -q
-```
-
-The exercise is also included in GitHub Actions. Use the reference implementation to study the validation approach, then close the file and reproduce it independently before rehearsal.
-
-## Tests and quality checks
-
-```bash
+# Django
 cd backend
 python manage.py check
-python -m pytest
-```
+python manage.py test security
+python -m pytest tests
 
-```bash
-cd frontend
+# React
+cd ../frontend
 npm run build
-```
 
-```bash
-cd blockchain
+# Solidity
+cd ../blockchain
 npm install
 npx hardhat compile
 npm test
-```
 
-```bash
-cd ai-agents
+# Standalone AI adapter
+cd ../ai-agents
 pip install -r requirements.txt
 pytest -q
 ```
 
-GitHub Actions runs Django checks, Python tests, the React/TypeScript production build, Solidity compile/tests, AI adapter tests and the standalone Python assessment exercises.
+GitHub Actions checks the Django app, React production build, Solidity compile/tests, bounded AI adapter and Python assessment exercises. A green CI run proves those automated checks passed at the tested commit; it does not prove a live provider call, browser session, wallet connection or local transaction.
 
-## Security boundaries
+## Security boundaries and known limitations
 
-- Keep secrets out of source control. Use environment variables or a secrets manager for deployed environments.
-- Set `DJANGO_DEBUG=false`, a high-entropy `DJANGO_SECRET_KEY`, explicit `DJANGO_ALLOWED_HOSTS`, HTTPS and appropriately scoped CORS origins before deployment.
-- The API key is a development access gate, not a full identity platform. Production should use managed identity/OIDC, key rotation, per-user authorization and audit controls.
-- Never send real credentials, private keys, wallet seed phrases or sensitive production data to external AI services.
-- Smart-contract examples are for local testing until independently reviewed. Passing tests does not establish contract security.
-- No automated blocking, live network scanning, real trading or mainnet transaction execution is provided.
+- Event severity is assigned by a deterministic Python ruleset. It is not a trained ML detector, live sensor or network scanner.
+- Events are analyst-reported observations. The API does not probe, resolve, scan or connect to submitted targets.
+- AI analysis is optional, bounded and advisory. No shell execution, autonomous tools, remediation, or transaction signing is exposed to the model.
+- DRF token authentication is persistent until logout or manual revocation. Anonymous login attempts are throttled, but this is not a short-lived OAuth/OIDC session. Production requires token expiry/rotation, MFA/SSO, account recovery and stronger abuse monitoring.
+- Token-authenticated event records are scoped to their creating user, including review, history and AI endpoints. Legacy shared-key records remain unowned and are accessible only through the DEBUG-only compatibility path. This is single-user ownership, not organization/tenant administration. Do not store real customer or confidential incident data.
+- The OwnerVault is an educational example and has not been independently audited. Its browser workflow is intended only for local Hardhat chain 31337.
+- No production deployment, live monitoring, automated blocking, mainnet interaction or real-fund handling is claimed.
 
-## Roadmap
+## Documentation
 
-- [x] Django REST API foundation and event persistence
-- [x] Explainable deterministic security classification
-- [x] React + TypeScript dashboard with protected API connection\n- [x] Analyst review/reopen workflow with append-only status-transition history
-- [x] Groq-compatible bounded AI adapter and mocked tests
-- [x] Solidity compile/test workflow in CI
-- [ ] Successful live Groq API smoke test using an operator-owned key
-- [ ] Production-grade identity, roles and audit trail
-- [x] Read-only injected-wallet connection and account/network display
-- [ ] Contract interaction UI and local Hardhat deployment walkthrough
-- [ ] PostgreSQL deployment configuration and operational monitoring
-- [ ] Deployment hardening, threat-model review and recorded demonstration
+- [Architecture](docs/ARCHITECTURE.md)
+- [Security notes](docs/SECURITY_NOTES.md)
+- [Authentication and AI API](docs/AUTH_AND_AI_API.md)
+- [Local end-to-end demo](docs/LOCAL_END_TO_END_DEMO.md)
+- [Live technical assessment playbook](docs/LIVE_ASSESSMENT_PLAYBOOK.md)
 
 ## Maintainer
 
