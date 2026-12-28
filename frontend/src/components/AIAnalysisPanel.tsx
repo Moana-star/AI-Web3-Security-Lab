@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Bot, LoaderCircle, LockKeyhole, ShieldCheck, XCircle } from "lucide-react";
 
 type EventOption = { id: string; target: string; event_type: string; severity: string };
